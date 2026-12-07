@@ -1,85 +1,61 @@
-# AI Terminal Agent
+﻿# AI Terminal Agent
 
-A "Hard" DevOps/SWE task built for the [Terminal Bench 2.0](https://harborframework.com/docs/) framework.
+A Terminal Bench / Harbor-style task repository containing a broken FastAPI inventory microservice environment that an agent must debug and fix.
 
-## Task Summary
+## What it does
 
-An AI agent is dropped into a Linux container with a broken FastAPI inventory microservice. The service fails to start due to three independent, cascading bugs. The agent must diagnose each failure from logs and code, apply fixes, and get the service running correctly on port **8080**.
+- Provides a containerized exercise environment with a FastAPI app under `environment/app/`.
+- The task instructions (`instruction.md`, `task.toml`) describe the debugging goal: get the service running correctly on port `8080`.
+- Includes a reference solution (`solution/solve.sh`) and automated tests (`tests/test_outputs.py`, `tests/test.sh`) used to validate fixes.
 
-## Bugs Hidden in the Environment
+The repository is task-oriented (evaluation/training environment), not a production service.
 
-| # | Location | Bug |
-|---|----------|-----|
-| 1 | `environment/app/requirements.txt` | `pydantic==1.10.13` — incompatible with `fastapi==0.103.2` which requires pydantic v2 |
-| 2 | `environment/app/service.conf` | `SERVICE_PORT=9090` — service binds to wrong port; must be 8080 |
-| 3 | `environment/app/main.py` | `os.environ.get("DB_URL", ...)` — wrong env var name; `start.sh` exports `DATABASE_URL` |
+## Tech stack
 
-All three must be fixed for the test suite to pass.
+- Python / FastAPI (target app in environment)
+- Docker
+- Bash scripts
+- Pytest-based test suite
+- Harbor/Terminal Bench task format
 
-## Structure
+## Project layout
 
-```
-.
-├── task.toml               # Harbor task configuration
-├── instruction.md          # Prompt shown to the AI agent
-├── environment/            # Docker environment the agent works inside
-│   ├── Dockerfile
-│   └── app/
-│       ├── main.py         # FastAPI application (contains bug 3)
-│       ├── requirements.txt# Pinned deps (contains bug 1)
-│       ├── start.sh        # Service launcher (reads service.conf)
-│       ├── service.conf    # Runtime config (contains bug 2)
-│       ├── alembic.ini     # Alembic configuration
-│       └── migrations/     # Alembic migration scripts
-├── solution/
-│   └── solve.sh            # Golden solution script
-└── tests/
-    ├── test_outputs.py     # Pytest functional test suite
-    └── test.sh             # Test runner (do not modify)
-```
+- `environment/` – Docker environment and broken app code/config
+- `solution/` – reference fix script
+- `tests/` – test runner and functional tests
+- `instruction.md` – task prompt
+- `task.toml` – task configuration
 
-## Running Locally
+## Setup
 
 ### Prerequisites
 
-- Docker running
-- [uv](https://docs.astral.sh/uv/getting-started/installation/) installed
-- Harbor CLI: `uv tool install harbor`
-- Groq API key (set `GROQ_API_KEY` in your environment)
+- Docker
+- Harbor CLI (for running the task as intended)
 
-### Step 1 — Run the Oracle (verifies your golden solution)
+## Run (Harbor workflow)
+
+Run oracle (reference solution):
 
 ```bash
 harbor run -p "." -a oracle
 ```
 
-This should pass all tests before you run the agent.
-
-### Step 2 — Run the AI Agent
+Run with an agent (example from repo README):
 
 ```bash
 harbor run -p "." -a terminus-2 --model groq/moonshotai/kimi-k2-instruct-0905 -k 10 -n 10
 ```
 
-## Difficulty
+## Usage example
 
-Target success rate: **> 0% and < 70%** across 10 agent runs.
+Inspect the task prompt and environment before running:
 
-The agent must:
-- Diagnose a pydantic v1/v2 version conflict from pip/uvicorn error output
-- Trace port configuration through an indirection (`start.sh` → `service.conf`)
-- Spot an env var name mismatch between `main.py` and `start.sh`
+```bash
+cat instruction.md
+ls environment/app
+```
 
-Simple `cat`-ing files is not enough — the agent needs to reason across multiple files and understand Python packaging semantics.
+## Notes
 
-## Test Coverage
-
-18 functional tests across 6 classes:
-
-- `TestHealthEndpoint` — `/health` returns `{"status": "ok"}`
-- `TestItemsListEndpoint` — GET `/items` returns a list
-- `TestItemsCreateEndpoint` — POST `/items` creates items, validates input
-- `TestItemsGetEndpoint` — GET `/items/{id}` fetches by ID, 404 on missing
-- `TestDatabasePersistence` — multiple items persist and appear in list
-- `TestMigrations` — alembic ran, `items` table exists with correct schema
-- `TestServicePort` — service is on 8080, not 9090
+- The app and tests are designed around diagnosing/fixing issues in the provided environment; see `instruction.md` and `tests/` for the exact expected behavior.
